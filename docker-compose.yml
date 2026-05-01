@@ -1,0 +1,59 @@
+version: "3.9"
+
+# ================================================================
+# docker-compose.yml — Local development environment
+# For Railway: deploy using the Dockerfile directly.
+# ================================================================
+
+services:
+
+  # ── Discord Bot ────────────────────────────────────────────
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    container_name: discord-token-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override DATABASE_URL to use the local Compose Postgres service
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/tokenbot
+      NODE_ENV: development
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - botnet
+
+  # ── PostgreSQL ─────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: tokenbot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tokenbot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tokenbot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - botnet
+
+volumes:
+  pgdata:
+    driver: local
+
+networks:
+  botnet:
+    driver: bridge
